@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import math
 
 import pytest
 
@@ -98,6 +99,22 @@ def test_amount_must_be_number_not_bool() -> None:
     record = _valid_record()
     record["amount"] = True
     assert any("amount must be a number" in e for e in validate(record))
+
+
+@pytest.mark.parametrize("amount", [math.nan, math.inf, -math.inf], ids=["nan", "inf", "-inf"])
+def test_non_finite_amount_rejected(amount: float) -> None:
+    # NaN slips past "amount <= 0" (every NaN comparison is False) and none of these
+    # is a JSON number, so each must yield exactly one amount error.
+    record = _valid_record()
+    record["amount"] = amount
+    assert validate(record) == [f"amount must be a finite number, got {amount}"]
+
+
+def test_huge_int_amount_is_accepted_without_overflow() -> None:
+    # math.isfinite() would raise OverflowError on this int; ints are always finite.
+    record = _valid_record()
+    record["amount"] = 10**400
+    assert validate(record) == []
 
 
 @pytest.mark.parametrize(
