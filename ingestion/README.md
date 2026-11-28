@@ -13,7 +13,7 @@ Kafka topic `transactions.raw` (JSON on the wire — see
 | `transaction_id`    | string  | UUID4                                              |
 | `timestamp`         | string  | ISO-8601 UTC event time (may be late-arriving)     |
 | `account_id`        | string  | Stable account id (`ACC-…`)                        |
-| `amount`            | number  | > 0, log-normal, 2 decimals                        |
+| `amount`            | number  | finite and > 0 (no NaN/±inf), log-normal, 2 dec.   |
 | `currency`          | string  | ISO 4217, derived from `country`                   |
 | `merchant_category` | string  | MCC-like bucket                                    |
 | `country`           | string  | ISO 3166-1 alpha-2                                 |
