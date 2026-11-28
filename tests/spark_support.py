@@ -9,6 +9,7 @@ hard failure — a green CI run therefore means the Spark tests really executed.
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
@@ -17,7 +18,14 @@ REQUIRE_SPARK_ENV = "TP_REQUIRE_SPARK"
 
 
 def requires_spark() -> None:
-    """Skip the calling module without PySpark — unless PySpark is mandatory."""
+    """Skip the calling module without PySpark — unless PySpark is mandatory.
+
+    When PySpark is available, Python workers are pinned to the interpreter running
+    the tests. Spark otherwise starts workers with ``python3`` from ``PATH``; with a
+    non-activated virtualenv that can be a different minor version and every UDF or
+    ``collect()`` fails with ``PYTHON_VERSION_MISMATCH``. An explicit
+    ``PYSPARK_PYTHON`` is left untouched.
+    """
     try:
         import pyspark  # noqa: F401
     except ImportError:
@@ -28,6 +36,7 @@ def requires_spark() -> None:
                 pytrace=False,
             )
         pytest.skip("PySpark is not installed", allow_module_level=True)
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
 
 
 def local_spark_session(app_name: str = "transactpulse-tests"):
