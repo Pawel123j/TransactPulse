@@ -10,7 +10,16 @@ Spark tests), compose validation and the security gates all pass without it.
 
 ---
 
-## 1. Run the pipeline end to end
+## 1. Run the pipeline end to end — ✅ automated (2026-12-05)
+
+Done by the `e2e` GitHub Actions workflow (`.github/workflows/e2e.yml` →
+`infra/integration-test.sh`): full compose stack, live bronze stream,
+`medallion_pipeline` run polled to `success`, gold queried via DuckDB
+(`daily_volume_by_country` non-empty) and dashboard health 200. Run it any time
+from the Actions tab (workflow_dispatch); it also runs weekly. The first run
+found and fixed a real bug: the read-only `passwords.json` mount crash-looped the
+Airflow 3.3 api-server. The manual steps below remain for local runs.
+
 
 **Why:** the automated tests cover every transformation in isolation, but a
 single live run is what proves the whole chain holds together — and it is what

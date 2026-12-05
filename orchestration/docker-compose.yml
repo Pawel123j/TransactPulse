@@ -27,7 +27,9 @@ x-airflow-common: &airflow-common
   volumes:
     - ./dags:/opt/airflow/dags:ro
     - airflow-logs:/opt/airflow/logs
-    - ${AIRFLOW_AUTH_PASSWORDS_FILE:?generate private Airflow settings}:/opt/airflow/private/passwords.json:ro
+    # Not :ro: Airflow 3.3 SimpleAuthManager opens this file with "a+" on startup
+    # (simple_auth_manager.py init) and the api-server crash-loops on a read-only mount.
+    - ${AIRFLOW_AUTH_PASSWORDS_FILE:?generate private Airflow settings}:/opt/airflow/private/passwords.json
   depends_on:
     airflow-db:
       condition: service_healthy
@@ -85,7 +87,7 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags:ro
       - airflow-logs:/opt/airflow/logs
-      - ${AIRFLOW_AUTH_PASSWORDS_FILE:?generate private Airflow settings}:/opt/airflow/private/passwords.json:ro
+      - ${AIRFLOW_AUTH_PASSWORDS_FILE:?generate private Airflow settings}:/opt/airflow/private/passwords.json
       - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
