@@ -137,22 +137,25 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Trivy is NOT wired up here, and that is a deliberate call rather than an
-      # oversight. Two attempts failed for the same underlying reason:
-      #
-      #   1. `aquasecurity/trivy-action` pinned to a tag that did not resolve,
-      #      failing at job set-up where continue-on-error cannot catch it.
-      #   2. A pinned release tarball — the gitleaks pattern — 404'd, because
-      #      the correct version/asset name cannot be verified from an
-      #      environment whose egress policy blocks GitHub Releases for
-      #      third-party repositories.
-      #
-      # A `continue-on-error` Trivy step is worse than no Trivy step: it reads
-      # as coverage in the job name while scanning nothing. pip-audit above is
-      # the real, blocking dependency gate.
-      #
-      # Adding Trivy takes one step from a machine with open network access —
-      # the exact snippet is in HUMAN_ACTION_REQUIRED.md.
+      # ---- Trivy: second, independent vulnerability database ----------------
+      # Pinned release tarball verified against the release's own checksums file
+      # (v0.77.0 and its asset names were confirmed to exist on 2026-12-05).
+      # Blocking, no continue-on-error: a scanner that cannot run fails the job.
+      - name: Install Trivy (pinned, checksum-verified)
+        run: |
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          asset="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "/tmp/${asset}" "${base}/${asset}"
+          curl -sSfL -o /tmp/trivy_checksums.txt "${base}/trivy_${TRIVY_VERSION}_checksums.txt"
+          (cd /tmp && grep " ${asset}\$" trivy_checksums.txt | sha256sum -c -)
+          tar -xzf "/tmp/${asset}" -C /tmp trivy
+          /tmp/trivy --version
+        env:
+          TRIVY_VERSION: 0.77.0
+      - name: Trivy (dependency CVEs) — blocking
+        run: |
+          /tmp/trivy fs . --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --no-progress
 
   docker-build:
     name: Validate Docker builds
