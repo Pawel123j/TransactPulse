@@ -6,9 +6,6 @@
 #   TP_REQUIRE_SPARK=1 pytest tests/test_bronze_transform.py \
 #       tests/test_silver_transform.py tests/test_gold_aggregates.py
 #
-# Requires a JDK (Java 17 is what CI uses and what Spark 3.5 supports).
+# Requires a JDK 17 or 21 (CI and the jobs image use Java 21; Spark 4.2 supports both).
 -r streaming/requirements.txt
 pyarrow>=23.0.1  # CVE-2023-47248 (IPC deserialization), CVE-2024-52338, PYSEC-2026-113
-# Spark 3.5's pandas UDF version checks still import distutils. Python 3.12+
-# removed it from the stdlib; setuptools supplies the compatible implementation.
-setuptools>=84.1.0; python_version >= "3.12"  # GHSA-xmj3-9gf7-h52w, CVE-2026-59890

@@ -40,7 +40,7 @@ echo ">> [1/5] Building and starting the full stack ..."
 # The Spark jobs resolve their jars from Maven Central at start-up (--packages).
 # Warm the shared Ivy volume first, with retries, so a transient Maven outage
 # shows up here as a clear error instead of a crash-looping bronze stream.
-PKGS="io.delta:delta-spark_2.12:3.2.1,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9,org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262"
+PKGS="io.delta:delta-spark_2.13:4.4.1,org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,org.apache.hadoop:hadoop-aws:3.5.0"
 for attempt in 1 2 3 4 5; do
   docker run --rm -v tp-spark-ivy:/tmp/.ivy2 --entrypoint python3 transactpulse/streaming:latest -c \
     "from pyspark.sql import SparkSession as S; S.builder.config('spark.jars.packages','${PKGS}').config('spark.jars.ivy','/tmp/.ivy2').getOrCreate().stop()" \

@@ -493,7 +493,7 @@ the Spark tests can never pass silently in CI (see
 | --- | ------ |
 | `lint` | `ruff check` + `ruff format --check` |
 | `test` | `pytest -q` — fast tests; optional integrations skip when their dependencies are absent |
-| `spark-tests` | Python 3.11 + Java 17 + Spark 3.5.9/Delta 3.2.1; transformations, NULL quarantine, actual Delta writes and replay in a fresh JVM |
+| `spark-tests` | Python 3.11 + Java 21 + Spark 4.2.0/Delta 4.4.1; transformations, NULL quarantine, actual Delta writes and replay in a fresh JVM |
 | `security` | bandit — Python SAST (blocking) · gitleaks — secret scanning over the full history (blocking) |
 | `docker-build` | Compose validation; jobs/dashboard/MinIO/Airflow builds; writable report/model volumes; real Kafka → S3A/Delta → DuckDB/Streamlit test, checkpoint restart and storage outage |
 | `airflow-dags` | Real Airflow DAG import and serialization; scheduling is a separate acceptance step |
