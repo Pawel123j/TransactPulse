@@ -1,11 +1,19 @@
 """Transaction record schema, allowed value sets and a dependency-free validator.
 
-The wire format is JSON (see ADR 0003), but records are validated against this
-schema *before* they are produced, so malformed events never reach Kafka.
+The wire format is JSON (see ADR 0003). :func:`validate` (re-exported as
+``ingestion.validate``) checks a record dict against this schema and returns a
+list of errors. The generator/producer path does **not** call it: generated
+records are well-formed by construction, and :class:`~ingestion.producer.StdoutSink`
+/ :class:`~ingestion.producer.KafkaTransactionProducer` send whatever they are
+given. Callers that hand-build or receive records should validate them first.
+Downstream, the silver layer re-checks records with ``lakehouse.dq_rules`` and
+quarantines failures (note: it also rejects whitespace-only identifiers, which
+:func:`validate` accepts).
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -177,12 +185,7 @@ def validate(record: dict[str, Any]) -> list[str]:
             errors.append("timestamp must be an ISO-8601 string")
 
     if "amount" in record:
-        amount = record["amount"]
-        # bool is a subclass of int -> reject explicitly.
-        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
-            errors.append("amount must be a number")
-        elif amount <= 0:
-            errors.append(f"amount must be > 0, got {amount}")
+        _check_amount(record["amount"], errors)
 
     _check_enum(record, "currency", CURRENCIES, errors)
     _check_enum(record, "merchant_category", MERCHANT_CATEGORIES, errors)
@@ -207,6 +210,19 @@ def utc_now_iso() -> str:
 
 def _non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value)
+
+
+def _check_amount(amount: Any, errors: list[str]) -> None:
+    # bool is a subclass of int -> reject explicitly.
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        errors.append("amount must be a number")
+    # NaN compares False with everything, so it would slip past "<= 0"; NaN and
+    # ±inf are not JSON numbers either. Ints are always finite (and math.isfinite
+    # would overflow on huge ones), so only floats are checked.
+    elif isinstance(amount, float) and not math.isfinite(amount):
+        errors.append(f"amount must be a finite number, got {amount}")
+    elif amount <= 0:
+        errors.append(f"amount must be > 0, got {amount}")
 
 
 def _check_enum(
