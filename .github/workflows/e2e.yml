@@ -44,7 +44,7 @@ jobs:
         run: |
           C="docker compose --env-file $TP_ENV_FILE -f docker-compose.yml"
           $C ps -a
-          for s in spark-bronze generator createbuckets airflow-scheduler airflow-dag-processor dashboard; do
+          for s in spark-bronze generator createbuckets airflow-api-server airflow-scheduler airflow-dag-processor dashboard; do
             echo "::group::logs $s"; $C logs --no-color --tail 200 "$s" || true; echo "::endgroup::"
           done
           echo "::group::DAG task logs"

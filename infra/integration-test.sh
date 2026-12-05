@@ -40,8 +40,11 @@ echo ">> [1/5] Building and starting the full stack ..."
 
 echo ">> [2/5] Waiting for the bronze stream to commit data (max ${BRONZE_WAIT}s) ..."
 deadline=$((SECONDS + BRONZE_WAIT))
-until [ "$(minio_ls bronze/transactions/part- 2>/dev/null | tail -1)" -gt 0 ] 2>/dev/null; do
-  [ $SECONDS -lt $deadline ] || { echo "bronze never received data"; exit 1; }
+# bronze is partitioned by ingestion_date, so data files live under that prefix
+until [ "$(minio_ls bronze/transactions/ingestion_date= 2>/dev/null | tail -1)" -gt 0 ] 2>/dev/null; do
+  if [ $SECONDS -ge $deadline ]; then
+    echo "bronze never received data; last probe:"; minio_ls bronze/ || true; exit 1
+  fi
   sleep 20
 done
 sleep 30   # one more micro-batch so silver has something to read
