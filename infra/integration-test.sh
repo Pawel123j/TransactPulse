@@ -36,7 +36,19 @@ print(r.get('KeyCount', 0))"
 }
 
 echo ">> [1/5] Building and starting the full stack ..."
-"${COMPOSE[@]}" up -d --build
+"${COMPOSE[@]}" build
+# The Spark jobs resolve their jars from Maven Central at start-up (--packages).
+# Warm the shared Ivy volume first, with retries, so a transient Maven outage
+# shows up here as a clear error instead of a crash-looping bronze stream.
+PKGS="io.delta:delta-spark_2.12:3.2.1,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9,org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262"
+for attempt in 1 2 3 4 5; do
+  docker run --rm -v tp-spark-ivy:/tmp/.ivy2 --entrypoint python3 transactpulse/streaming:latest -c \
+    "from pyspark.sql import SparkSession as S; S.builder.config('spark.jars.packages','${PKGS}').config('spark.jars.ivy','/tmp/.ivy2').getOrCreate().stop()" \
+    >/tmp/tp-ivy.log 2>&1 && { echo "   Spark packages cached (attempt ${attempt})"; break; }
+  [ "$attempt" -lt 5 ] || { tail -40 /tmp/tp-ivy.log; echo "could not resolve Spark packages from Maven Central"; exit 1; }
+  echo "   Spark package resolution failed (attempt ${attempt}), retrying in 30s ..."; sleep 30
+done
+"${COMPOSE[@]}" up -d
 
 echo ">> [2/5] Waiting for the bronze stream to commit data (max ${BRONZE_WAIT}s) ..."
 deadline=$((SECONDS + BRONZE_WAIT))
