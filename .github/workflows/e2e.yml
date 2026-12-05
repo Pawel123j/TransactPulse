@@ -1,0 +1,56 @@
+# Full-stack end-to-end run (HUMAN_ACTION_REQUIRED.md, step 1) on a Docker-enabled
+# GitHub runner: Kafka + MinIO + bronze stream + generator + Airflow + dashboard,
+# then the medallion_pipeline DAG and a DuckDB query over gold. Synthetic data only;
+# credentials are generated per run by orchestration/init_local.py and never stored.
+name: e2e
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"   # weekly, Monday 03:17 UTC
+  pull_request:
+    paths:
+      - ".github/workflows/e2e.yml"
+      - "infra/integration-test.sh"
+      - "docker-compose.yml"
+      - "infra/docker-compose.yml"
+      - "orchestration/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    name: Live pipeline (compose + Airflow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Generate private per-run settings
+        run: |
+          python3 orchestration/init_local.py "$RUNNER_TEMP/tp-settings"
+          echo "TP_ENV_FILE=$RUNNER_TEMP/tp-settings/airflow.env" >> "$GITHUB_ENV"
+
+      - name: Run the pipeline end to end
+        run: ./infra/integration-test.sh
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          C="docker compose --env-file $TP_ENV_FILE -f docker-compose.yml"
+          $C ps -a
+          for s in spark-bronze generator createbuckets airflow-scheduler airflow-dag-processor dashboard; do
+            echo "::group::logs $s"; $C logs --no-color --tail 200 "$s" || true; echo "::endgroup::"
+          done
+          echo "::group::DAG task logs"
+          $C exec -T airflow-scheduler bash -c 'find /opt/airflow/logs -name "*.log" -path "*medallion*" | sort | xargs -r tail -n 80' || true
+          echo "::endgroup::"
+
+      - name: Tear down
+        if: always()
+        run: docker compose --env-file "$TP_ENV_FILE" -f docker-compose.yml down -v --remove-orphans || true
