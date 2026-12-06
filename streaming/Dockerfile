@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Spark 3.5 + Delta + Kafka + S3A on the supported Python 3.11 / Java 17 pair.
+# Spark 4.2 + Delta 4.4 (Scala 2.13) + Kafka + S3A on Python 3.11 / Java 21.
 # Build context is the repository root (see infra/docker-compose.yml).
-FROM eclipse-temurin:17-jre-jammy AS java
+FROM eclipse-temurin:21-jre-jammy AS java
 FROM python:3.11-slim-bookworm
 
 WORKDIR /app
@@ -46,8 +46,8 @@ USER spark
 
 # Jars that must be on the classpath before the session starts (resolved by Ivy,
 # cached in the mounted volume on first run). Versions are pinned to match the
-# Spark 3.5.9 / Hadoop 3.3.4 runtime.
+# Spark 4.2.0 / Scala 2.13 / Hadoop 3.5.0 runtime.
 ENTRYPOINT ["/opt/spark/bin/spark-submit", \
-  "--packages", "io.delta:delta-spark_2.12:3.2.1,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9,org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262", \
+  "--packages", "io.delta:delta-spark_2.13:4.4.1,org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,org.apache.hadoop:hadoop-aws:3.5.0", \
   "--conf", "spark.jars.ivy=/tmp/.ivy2", \
   "/app/streaming/bronze_job.py"]

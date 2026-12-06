@@ -16,6 +16,8 @@ on:
       - "docker-compose.yml"
       - "infra/docker-compose.yml"
       - "orchestration/**"
+      - "streaming/**"
+      - "lakehouse/**"
 
 permissions:
   contents: read

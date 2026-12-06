@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17" # Spark 3.5 supports Java 8/11/17.
+          java-version: "21" # Spark 4.2 supports Java 17/21.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
@@ -66,21 +66,21 @@ jobs:
       # Fetch the Delta jars up front with retries instead of letting Ivy resolve
       # them inside the test JVM, where a transient Maven Central miss turns
       # into "unresolved dependency" (seen in CI). Versions match delta-spark
-      # 3.2.1 in streaming/requirements.txt.
+      # 4.4.1 in streaming/requirements.txt (Scala 2.13 build).
       - name: Download Delta jars
         run: |
           mkdir -p /tmp/delta-jars
           base=https://repo1.maven.org/maven2/io/delta
-          for a in delta-spark_2.12 delta-storage; do
+          for a in delta-spark_2.13 delta-storage; do
             curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
-              -o "/tmp/delta-jars/$a-3.2.1.jar" "$base/$a/3.2.1/$a-3.2.1.jar"
+              -o "/tmp/delta-jars/$a-4.4.1.jar" "$base/$a/4.4.1/$a-4.4.1.jar"
           done
       # TP_REQUIRE_SPARK=1 turns a missing PySpark into a hard failure, so these
       # tests can never silently skip here (see tests/spark_support.py).
       - name: Run Spark tests
         env:
           TP_REQUIRE_SPARK: "1"
-          TP_DELTA_TEST_JARS: /tmp/delta-jars/delta-spark_2.12-3.2.1.jar,/tmp/delta-jars/delta-storage-3.2.1.jar
+          TP_DELTA_TEST_JARS: /tmp/delta-jars/delta-spark_2.13-4.4.1.jar,/tmp/delta-jars/delta-storage-4.4.1.jar
         run: |
           pytest -q -rs \
             tests/test_s3_transport.py \
@@ -176,7 +176,7 @@ jobs:
       - name: Verify Python and Java in the jobs image
         run: |
           docker run --rm --entrypoint python3 transactpulse/streaming:ci -c \
-            'import sys,pyspark,sklearn,pyarrow; assert sys.version_info[:2] == (3,11); assert pyspark.__version__ == "3.5.9"; print(sys.version,sklearn.__version__,pyarrow.__version__)'
+            'import sys,pyspark,sklearn,pyarrow; assert sys.version_info[:2] == (3,11); assert pyspark.__version__ == "4.2.0"; print(sys.version,sklearn.__version__,pyarrow.__version__)'
           docker run --rm --entrypoint java transactpulse/streaming:ci -version
       - name: Build dashboard image
         run: docker build -f dashboard/Dockerfile -t transactpulse/dashboard:ci .
