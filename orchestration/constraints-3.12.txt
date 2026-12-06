@@ -148,7 +148,7 @@ apache-airflow-providers-imap==3.12.1
 apache-airflow-providers-influxdb==2.11.1
 apache-airflow-providers-informatica==0.2.1
 apache-airflow-providers-jdbc==5.6.0
-apache-airflow-providers-jenkins==4.2.6
+apache-airflow-providers-jenkins==4.2.7
 apache-airflow-providers-keycloak==0.10.0
 apache-airflow-providers-microsoft-azure==15.1.0
 apache-airflow-providers-microsoft-mssql==4.7.1
