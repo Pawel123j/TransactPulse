@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/e2e.yml"
       - "infra/integration-test.sh"
+      - "infra/capture_screenshots.py"
       - "docker-compose.yml"
       - "infra/docker-compose.yml"
       - "orchestration/**"
@@ -37,7 +38,24 @@ jobs:
           echo "TP_ENV_FILE=$RUNNER_TEMP/tp-settings/airflow.env" >> "$GITHUB_ENV"
 
       - name: Run the pipeline end to end
+        id: pipeline
         run: ./infra/integration-test.sh
+
+      # README screenshots (docs/screenshots/README.md) from the live stack, using
+      # the runner's preinstalled Chrome. Exit code = number of failed captures.
+      - name: Capture screenshots
+        if: steps.pipeline.outcome == 'success'
+        run: |
+          pip install "playwright>=1.49,<2"
+          python3 infra/capture_screenshots.py "$RUNNER_TEMP/screenshots"
+
+      - name: Upload screenshots
+        if: always() && steps.pipeline.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14
 
       - name: Diagnostics on failure
         if: failure()
