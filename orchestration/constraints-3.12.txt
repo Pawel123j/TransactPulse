@@ -256,7 +256,7 @@ cattrs==26.2.0
 celery==5.6.3
 certifi==2026.7.22
 cffi==2.1.1
-chardet==7.6.0
+chardet==7.7.0
 charset-normalizer==3.5.1
 ciso8601==2.3.3
 click-didyoumean==0.3.1
