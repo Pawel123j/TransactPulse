@@ -72,7 +72,7 @@ jobs:
           mkdir -p /tmp/delta-jars
           base=https://repo1.maven.org/maven2/io/delta
           for a in delta-spark_2.13 delta-storage; do
-            curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            curl --fail --silent --show-error --location --retry 8 --retry-delay 30 --retry-all-errors \
               -o "/tmp/delta-jars/$a-4.4.1.jar" "$base/$a/4.4.1/$a-4.4.1.jar"
           done
       # TP_REQUIRE_SPARK=1 turns a missing PySpark into a hard failure, so these
