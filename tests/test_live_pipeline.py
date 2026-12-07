@@ -101,6 +101,23 @@ def test_live_medallion_pipeline_and_checkpoint_recovery(  # noqa: PLR0915 -- on
         assert new_count > clean_count
         dashboard.button(key="refresh_pipeline").click().run(timeout=30)
         _assert_dashboard_count(dashboard, new_count)
+
+        # Replay: every message already processed arrives again under new Kafka
+        # offsets. Bronze keeps each copy, but the Silver MERGE and the Gold
+        # rebuild must leave every Gold total, and the dashboard, unchanged.
+        gold_before = _gold_snapshot(spark, storage)
+        bronze_before = spark.read.format("delta").load(bronze_config.bronze_path).count()
+        for payload in [*payloads, extra.to_dict()]:
+            producer.produce(topic, serializer.serialize(payload), callback=delivery)
+        assert producer.flush(20) == 0 and not errors
+        _ingest(spark, bronze_config)
+        assert (
+            spark.read.format("delta").load(bronze_config.bronze_path).count() == 2 * bronze_before
+        )
+        _rebuild_silver_gold(spark, storage, tmp_path, expected_clean=new_count)
+        assert _gold_snapshot(spark, storage) == gold_before
+        dashboard.button(key="refresh_pipeline").click().run(timeout=30)
+        _assert_dashboard_count(dashboard, new_count)
         _assert_storage_outage(spark, storage)
     finally:
         if spark is not None:
@@ -166,6 +183,66 @@ def _assert_silver_gold(spark, storage, tmp_path, expected_records=40):
     drift = json.loads((tmp_path / "drift/drift_report.json").read_text())
     assert drift["metrics"]["fraud_score"]["live_n"] == clean_count
     return clean_count
+
+
+GOLD_AGGREGATES = (
+    "daily_volume_by_country",
+    "merchant_category_kpi",
+    "account_velocity",
+    "fraud_signals",
+)
+
+
+def _gold_snapshot(spark, storage):
+    """Every Gold aggregate row, scored totals and the dashboard KPI row."""
+    from analytics.duckdb_query import DuckDBConfig
+    from dashboard.data_access import KPI_SQL, DashboardConfig, open_gold, query_df
+    from lakehouse.config import GoldConfig
+
+    def normalise(values):
+        return tuple(round(v, 6) if isinstance(v, float) else v for v in values)
+
+    gold_config = GoldConfig(**storage)
+    snapshot = {}
+    for name in GOLD_AGGREGATES:
+        frame = spark.read.format("delta").load(gold_config.gold_path(name))
+        snapshot[name] = sorted(
+            (normalise(row) for row in frame.select(sorted(frame.columns)).collect()), key=repr
+        )
+    scored = spark.read.format("delta").load(gold_config.gold_path("scored_transactions"))
+    snapshot["scored_transactions"] = normalise(
+        scored.selectExpr("count(*)", "sum(amount_pln)", "sum(fraud_score)").first()
+    )
+    with open_gold(DashboardConfig(DuckDBConfig(**storage))) as con:
+        snapshot["dashboard_kpi"] = normalise(query_df(con, KPI_SQL).iloc[0].tolist())
+    assert snapshot["dashboard_kpi"][0] == snapshot["scored_transactions"][0]
+    return snapshot
+
+
+def _rebuild_silver_gold(spark, storage, tmp_path, expected_clean):
+    from lakehouse.config import GoldConfig, SilverConfig
+    from lakehouse.fx_rates import fx_rates_dataframe
+    from lakehouse.gold_job import run_step
+    from lakehouse.silver_job import read_bronze, upsert_silver
+    from lakehouse.transforms import to_silver
+
+    silver_config = SilverConfig(
+        **storage, optimize_zorder=False, docs_dir=str(tmp_path / "quality")
+    )
+    valid, _ = to_silver(read_bronze(spark, silver_config), fx_rates_dataframe(spark))
+    assert valid.count() == expected_clean
+    upsert_silver(spark, valid, silver_config)
+    silver = spark.read.format("delta").load(silver_config.silver_path)
+    assert silver.count() == expected_clean
+    run_step(
+        "all",
+        GoldConfig(
+            **storage,
+            docs_dir=str(tmp_path / "drift"),
+            model_path=str(tmp_path / "no-trained-model.pkl"),
+        ),
+        spark,
+    )
 
 
 def _assert_duckdb_dashboard(storage, tmp_path, monkeypatch, clean_count):
