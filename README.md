@@ -9,7 +9,7 @@
 > the batch layers and a fraud-scoring ML model in the loop.
 
 ![status](https://img.shields.io/badge/status-portfolio%20demo-blue)
-![license](https://img.shields.io/badge/license-MIT-blue)
+[![License: All rights reserved](https://img.shields.io/badge/license-All%20rights%20reserved-red.svg)](LICENSE)
 ![python](https://img.shields.io/badge/python-3.11-3776AB)
 ![docker](https://img.shields.io/badge/run-docker%20compose-2496ED)
 [![CI](https://github.com/Pawel123j/TransactPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Pawel123j/TransactPulse/actions/workflows/ci.yml)
@@ -588,7 +588,7 @@ a competency map.
 
 ## License
 
-[MIT](LICENSE) © 2026 Paweł Jankowicz
+All rights reserved. © 2026 Paweł Jankowicz. No use, copying, modification or distribution without written permission. See [LICENSE](LICENSE).
 
 ## Weryfikacja środowiska — 2026-10-17
 
