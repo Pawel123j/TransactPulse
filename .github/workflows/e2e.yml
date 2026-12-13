@@ -39,6 +39,19 @@ jobs:
       - name: Generate private per-run settings
         run: |
           python3 orchestration/init_local.py "$RUNNER_TEMP/tp-settings"
+          python3 - "$RUNNER_TEMP/tp-settings" <<'PYTHON'
+          import json
+          import sys
+          from pathlib import Path
+
+          settings = Path(sys.argv[1])
+          for line in (settings / "airflow.env").read_text().splitlines():
+              name, _, value = line.partition("=")
+              if name.endswith(("_PASSWORD", "_SECRET")) and value:
+                  print(f"::add-mask::{value}")
+          for value in json.loads((settings / "passwords.json").read_text()).values():
+              print(f"::add-mask::{value}")
+          PYTHON
           echo "TP_ENV_FILE=$RUNNER_TEMP/tp-settings/airflow.env" >> "$GITHUB_ENV"
 
       - name: Run the pipeline end to end
@@ -64,14 +77,9 @@ jobs:
       - name: Diagnostics on failure
         if: failure()
         run: |
-          C="docker compose --env-file $TP_ENV_FILE -f docker-compose.yml"
-          $C ps -a
-          for s in spark-bronze generator createbuckets airflow-api-server airflow-scheduler airflow-dag-processor dashboard; do
-            echo "::group::logs $s"; $C logs --no-color --tail 200 "$s" || true; echo "::endgroup::"
-          done
-          echo "::group::DAG task logs"
-          $C exec -T airflow-scheduler bash -c 'find /opt/airflow/logs -name "*.log" -path "*medallion*" | sort | xargs -r tail -n 80' || true
-          echo "::endgroup::"
+          # Emit service states only. Task logs may include private runtime settings.
+          docker compose --env-file "$TP_ENV_FILE" -f docker-compose.yml ps -a \
+            --format 'table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.ExitCode}}'
 
       - name: Tear down
         if: always()

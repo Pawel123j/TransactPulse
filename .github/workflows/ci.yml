@@ -69,12 +69,24 @@ jobs:
       # 4.4.1 in streaming/requirements.txt (Scala 2.13 build).
       - name: Download Delta jars
         run: |
+          set -euo pipefail
           mkdir -p /tmp/delta-jars
-          base=https://repo1.maven.org/maven2/io/delta
-          for a in delta-spark_2.13 delta-storage; do
-            curl --fail --silent --show-error --location --retry 8 --retry-delay 30 --retry-all-errors \
-              -o "/tmp/delta-jars/$a-4.4.1.jar" "$base/$a/4.4.1/$a-4.4.1.jar"
-          done
+          fetch_delta() {
+            local artifact="$1" digest="$2" filename="$1-4.4.1.jar" host
+            for host in repo.maven.apache.org repo1.maven.org; do
+              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+                --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors \
+                -o "/tmp/delta-jars/$filename.part" \
+                "https://$host/maven2/io/delta/$artifact/4.4.1/$filename"; then
+                printf '%s  %s\n' "$digest" "/tmp/delta-jars/$filename.part" | sha256sum --check --strict -
+                mv "/tmp/delta-jars/$filename.part" "/tmp/delta-jars/$filename"
+                return 0
+              fi
+            done
+            return 1
+          }
+          fetch_delta delta-spark_2.13 2b1d2cd411bf0bbced64b96fe621f8ffce7bb6e394c8064ab783fc6edce449be
+          fetch_delta delta-storage f585818d646cb3625b305270ec24f3e6f0b6ea63ed9bac1ae8f340f8faaeae8f
       # TP_REQUIRE_SPARK=1 turns a missing PySpark into a hard failure, so these
       # tests can never silently skip here (see tests/spark_support.py).
       - name: Run Spark tests
