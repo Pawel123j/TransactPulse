@@ -40,6 +40,8 @@ RUN mkdir -p /tmp/.ivy2 /reports /app/models \
 
 ENV PYTHONPATH=/app
 ENV SPARK_HOME=/opt/spark
+ENV SPARK_CONF_DIR=/etc/spark/conf
+COPY streaming/spark-defaults.conf /etc/spark/conf/spark-defaults.conf
 ENV PYSPARK_PYTHON=/usr/local/bin/python3
 ENV PYSPARK_DRIVER_PYTHON=/usr/local/bin/python3
 
