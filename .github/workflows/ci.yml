@@ -73,7 +73,9 @@ jobs:
           mkdir -p /tmp/delta-jars
           fetch_delta() {
             local artifact="$1" digest="$2" filename="$1-4.4.1.jar" host
-            for host in repo.maven.apache.org repo1.maven.org; do
+            # Hosted runners can share a Maven Central rate limit. The Google
+            # mirror must provide exactly the same checksum-pinned artifacts.
+            for host in repo.maven.apache.org repo1.maven.org maven-central.storage-download.googleapis.com; do
               if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
                 --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors \
                 -o "/tmp/delta-jars/$filename.part" \
