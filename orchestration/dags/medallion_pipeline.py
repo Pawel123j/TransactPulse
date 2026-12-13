@@ -43,12 +43,15 @@ PACKAGES = (
 # Shared environment for the jobs (reports + model live on shared volumes).
 JOB_ENV = {
     "S3_ENDPOINT": os.getenv("S3_ENDPOINT", "http://minio:9000"),
-    "S3_ACCESS_KEY": os.getenv("MINIO_ROOT_USER", ""),
-    "S3_SECRET_KEY": os.getenv("MINIO_ROOT_PASSWORD", ""),
     "LAKEHOUSE_BUCKET": os.getenv("LAKEHOUSE_BUCKET", "lakehouse"),
     "SILVER_DOCS_DIR": "/reports",
     "GOLD_DOCS_DIR": "/reports",
     "GOLD_MODEL_PATH": "/app/models/fraud_model.pkl",
+}
+# DockerOperator keeps private_environment out of the rendered task configuration.
+STORAGE_ENV = {
+    "S3_ACCESS_KEY": os.getenv("S3_ACCESS_KEY", ""),
+    "S3_SECRET_KEY": os.getenv("S3_SECRET_KEY", ""),
 }
 
 # Named volumes (created by the compose stack) shared across tasks.
@@ -79,6 +82,7 @@ def _spark_task(dag: DAG, task_id: str, script: str, *args: str) -> DockerOperat
         entrypoint="/opt/spark/bin/spark-submit",
         command=["--packages", PACKAGES, "--conf", "spark.jars.ivy=/tmp/.ivy2", script, *args],
         environment=JOB_ENV,
+        private_environment=STORAGE_ENV,
         network_mode=NETWORK,
         mounts=MOUNTS,
         auto_remove="success",
@@ -117,6 +121,7 @@ with DAG(
             "/reports/silver_quality_report.json",
         ],
         environment=JOB_ENV,
+        private_environment=STORAGE_ENV,
         network_mode=NETWORK,
         mounts=MOUNTS,
         auto_remove="success",
@@ -137,6 +142,7 @@ with DAG(
         entrypoint="python3",
         command=["-m", "lakehouse.retrain_gate", "--report", "/reports/drift_report.json"],
         environment=JOB_ENV,
+        private_environment=STORAGE_ENV,
         network_mode=NETWORK,
         mounts=MOUNTS,
         auto_remove="success",

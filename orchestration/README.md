@@ -13,7 +13,7 @@ docker compose --env-file "$TP_AIRFLOW_ENV" -f infra/docker-compose.yml up -d --
 docker compose --env-file "$TP_AIRFLOW_ENV" -f orchestration/docker-compose.yml up -d --build
 ```
 
-The generated `airflow.env` also holds `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` (random, TP-01): Compose files no longer fall back to default MinIO credentials, and `--env-file` replaces `infra/.env`. For an existing MinIO volume, put its current credentials into that file instead.
+Existing settings need two independent values for `DASHBOARD_S3_SECRET` and `PIPELINE_S3_SECRET` (see `infra/README.md`). The generator creates both. The generated `airflow.env` also holds `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` (random, TP-01): Compose files no longer fall back to default MinIO credentials, and `--env-file` replaces `infra/.env`. For an existing MinIO volume, put its current credentials into that file instead.
 
 The generator refuses an existing directory and creates mode-0600 settings. Obtain the local admin password from `passwords.json` privately; do not log or commit it. For existing volumes, retain existing DB credentials and back up metadata before an Airflow major upgrade. This is not an automatic migration of an existing deployment. The API/UI listens on loopback port 8088.
 

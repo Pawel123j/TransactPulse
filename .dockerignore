@@ -1,4 +1,7 @@
 .git
+.env
+**/.env
+**/*.env
 .github
 .venv
 venv

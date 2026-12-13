@@ -26,8 +26,7 @@ RUN_ID="e2e__$(date -u +%Y%m%dT%H%M%S)"
 minio_ls() {  # lists object keys under a prefix of the lakehouse bucket
   "${COMPOSE[@]}" run --rm --no-deps -T \
     -e S3_ENDPOINT=http://minio:9000 \
-    -e S3_ACCESS_KEY="${MINIO_ROOT_USER}" -e S3_SECRET_KEY="${MINIO_ROOT_PASSWORD}" \
-    --entrypoint python3 createbuckets -c "
+    --entrypoint python3 spark-bronze -c "
 import os, boto3
 s3 = boto3.client('s3', endpoint_url=os.environ['S3_ENDPOINT'],
     aws_access_key_id=os.environ['S3_ACCESS_KEY'], aws_secret_access_key=os.environ['S3_SECRET_KEY'])
@@ -85,8 +84,6 @@ echo ">> [5/5] Querying the gold layer via DuckDB ..."
 for p in bronze/ silver/ gold/; do echo "   ${p} objects: $(minio_ls "$p" | tail -1)"; done
 "${COMPOSE[@]}" run --rm --no-deps -T \
   -e S3_ENDPOINT=http://minio:9000 \
-  -e S3_ACCESS_KEY="${MINIO_ROOT_USER}" -e S3_SECRET_KEY="${MINIO_ROOT_PASSWORD}" \
-  -e LAKEHOUSE_BUCKET=lakehouse \
   --entrypoint python3 dashboard \
   -c "from analytics.duckdb_query import connect, register_gold_views, DuckDBConfig; \
 cfg=DuckDBConfig.from_env(); con=connect(cfg); register_gold_views(con, cfg); \

@@ -253,7 +253,13 @@ def _assert_duckdb_dashboard(storage, tmp_path, monkeypatch, clean_count):
     from analytics.duckdb_query import DuckDBConfig
     from dashboard.data_access import KPI_SQL, DashboardConfig, open_gold, query_df
 
-    cfg = DuckDBConfig(**storage)
+    reader = dict(storage)
+    if os.getenv("DASHBOARD_S3_SECRET"):
+        reader.update(
+            s3_access_key="tp-gold-reader",
+            s3_secret_key=os.environ["DASHBOARD_S3_SECRET"],
+        )
+    cfg = DuckDBConfig(**reader)
     with open_gold(DashboardConfig(cfg)) as con:
         from dashboard import data_access
 
@@ -264,8 +270,8 @@ def _assert_duckdb_dashboard(storage, tmp_path, monkeypatch, clean_count):
         assert con.execute("SELECT COUNT(*) FROM scored_transactions").fetchone() == (clean_count,)
     for key, value in {
         "S3_ENDPOINT": storage["s3_endpoint"],
-        "S3_ACCESS_KEY": storage["s3_access_key"],
-        "S3_SECRET_KEY": storage["s3_secret_key"],
+        "S3_ACCESS_KEY": reader["s3_access_key"],
+        "S3_SECRET_KEY": reader["s3_secret_key"],
         "LAKEHOUSE_BUCKET": storage["bucket"],
         "REPORTS_DIR": str(tmp_path / "quality"),
         "DUCKDB_DELTA_BACKEND": "arrow",
