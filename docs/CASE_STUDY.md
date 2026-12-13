@@ -182,7 +182,7 @@ retraining policy in the commit history.
 
 ## Testing strategy
 
-Five layers, because "tests pass" and "the system works" are different claims:
+Six layers, because "tests pass" and "the system works" are different claims:
 
 | Layer | What it covers | Where |
 |---|---|---|
@@ -190,10 +190,22 @@ Five layers, because "tests pass" and "the system works" are different claims:
 | **Spark transformation** | Bronze/silver/gold logic against a real Spark session | separate CI job, skips without PySpark |
 | **Build validation** | `ruff check` and `ruff format --check` | CI lint job |
 | **Security** | `bandit` (SAST) and `gitleaks` (secrets), both blocking | CI security job |
-| **Runtime** | `docker compose up`, generator → dashboard | **manual — not automated** |
+| **Live pipeline with replay** | Real Kafka, MinIO (S3A), Delta, Silver/Gold jobs and the Streamlit dashboard, including a replay of the same input | CI step *Real Kafka, S3A, Delta and dashboard with replay* (`scripts/test-live-container.sh`) |
+| **Full stack** | `docker compose up` with Airflow, generator → DAG → dashboard | `e2e` workflow (*Live pipeline (compose + Airflow)*) |
 
-The last row is stated plainly because it is the honest boundary. CI proves the
-transformations are correct; it does not prove the stack comes up.
+### Replaying the same input keeps Gold totals
+
+`tests/test_live_pipeline.py` sends synthetic transactions through real Kafka,
+then re-sends every message already processed under new offsets. Bronze keeps
+both copies (its row count doubles), Silver merges on `transaction_id`, and the
+rebuilt Gold layer must be identical: every row of the four aggregate tables,
+the scored-transaction count and sums, and the dashboard KPI row
+(`total_tx`, `total_volume_pln`, `total_fraud`, `countries`). The dashboard is
+refreshed and must still show the same transaction count.
+
+Verified on `main` at `aef131f`:
+[CI run 47881617754, job *Validate Docker builds*](https://github.com/Pawel123j/TransactPulse/actions/runs/47881617754/job/146847568425)
+(`1 passed` in 88 s).
 
 Mutation checks are used where the logic is a policy rather than a computation.
 For the retraining policy: removing the empty-reference guard fails 4 tests,

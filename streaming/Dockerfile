@@ -20,7 +20,7 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi; \
     pip install --no-cache-dir -r /tmp/ingestion-requirements.txt \
       -r /tmp/streaming-requirements.txt \
-      "scikit-learn>=1.9.1,<2" "pandas>=2.0,<3" "numpy>=1.24" "pyarrow>=26,<27" \
+      "scikit-learn>=1.9.1,<2" "pandas>=3.1.2,<4" "numpy>=1.24" "pyarrow>=26,<27" \
       "boto3>=1.42,<2"
 RUN ln -s /usr/local/lib/python3.11/site-packages/pyspark /opt/spark \
     && groupadd --gid 185 spark \

@@ -16,6 +16,7 @@ cleanup() {
   status=$?
   if [[ $status != 0 ]]; then "${compose[@]}" logs --no-color kafka minio; fi
   "${compose[@]}" down --volumes
+  docker volume rm -f tp-live-ivy >/dev/null
   exit "$status"
 }
 trap cleanup EXIT
@@ -26,7 +27,18 @@ trap cleanup EXIT
 submit_args=$(docker image inspect transactpulse/streaming:latest \
   --format '{{json .Config.Entrypoint}}' | python -c \
   'import json,sys; print(" ".join(json.load(sys.stdin)[1:-1]) + " pyspark-shell")')
-docker run --rm --network transactpulse \
+# Resolve the jars into a fresh Ivy volume first, with retries like
+# infra/integration-test.sh, so a transient Maven Central refusal (Ivy reports it
+# as "module not found") does not fail the replay test before it starts.
+for attempt in 1 2 3 4 5; do
+  docker run --rm -v tp-live-ivy:/tmp/.ivy2 -e "PYSPARK_SUBMIT_ARGS=$submit_args" \
+    --entrypoint python3 transactpulse/streaming:latest -c \
+    'from pyspark.sql import SparkSession as S; S.builder.getOrCreate().stop()' \
+    >/tmp/tp-live-ivy.log 2>&1 && { echo "Spark packages cached (attempt $attempt)"; break; }
+  if [[ $attempt == 5 ]]; then tail -40 /tmp/tp-live-ivy.log; exit 1; fi
+  echo "Spark package resolution failed (attempt $attempt), retrying in 30s"; sleep 30
+done
+docker run --rm --network transactpulse -v tp-live-ivy:/tmp/.ivy2 \
   --mount "type=bind,src=$PWD,dst=/app,readonly" \
   -e TP_LIVE_INTEGRATION=1 -e TP_REQUIRE_SPARK=1 \
   -e "TP_TEST_BUCKET=$LAKEHOUSE_BUCKET" -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092 \
