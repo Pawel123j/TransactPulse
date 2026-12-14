@@ -103,6 +103,29 @@ jobs:
             tests/test_gold_aggregates.py \
             tests/test_delta_pipeline.py
 
+  e2e-demo:
+    name: Reproducible E2E demo (clean checkout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      # Exactly the README procedure: the script creates its own venv, installs the
+      # pinned requirements, fetches checksum-pinned Delta jars and runs
+      # tests/test_e2e_demo.py against tests/fixtures/e2e_demo_expected.json.
+      - name: scripts/e2e-demo.sh
+        env:
+          PYTHON_BIN: python
+        run: bash scripts/e2e-demo.sh
+
   security:
     name: Security checks (bandit, gitleaks)
     runs-on: ubuntu-latest

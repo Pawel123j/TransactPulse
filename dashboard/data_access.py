@@ -108,11 +108,15 @@ FROM merchant_category_kpi
 ORDER BY fraud_rate DESC
 """
 
+# ``IS TRUE`` instead of ``= TRUE``: Spark writes no min/max stats for boolean
+# columns, and deltalake's Arrow dataset turns that into a ``fraud_flag >= null``
+# fragment guarantee, so an equality filter pruned every file and this panel was
+# empty on real pipeline output (found by tests/test_e2e_demo.py).
 TOP_SCORED_SQL = """
 SELECT transaction_id, account_id, amount_pln, country, merchant_category,
        ROUND(fraud_score, 4) AS fraud_score, is_fraud_label
 FROM scored_transactions
-WHERE fraud_flag = TRUE
+WHERE fraud_flag IS TRUE
 ORDER BY fraud_score DESC
 LIMIT 50
 """

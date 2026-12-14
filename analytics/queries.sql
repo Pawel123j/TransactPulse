@@ -76,7 +76,8 @@ SELECT
     ROUND(fraud_score, 4) AS fraud_score,
     is_fraud_label
 FROM scored_transactions
-WHERE fraud_flag = TRUE
+-- IS TRUE, not = TRUE: see TOP_SCORED_SQL in dashboard/data_access.py.
+WHERE fraud_flag IS TRUE
 ORDER BY fraud_score DESC
 LIMIT 25;
 

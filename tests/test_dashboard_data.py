@@ -106,3 +106,47 @@ def test_unreachable_storage_is_an_error_not_zero() -> None:
     config = DashboardConfig(duckdb=DuckDBConfig(s3_endpoint="http://127.0.0.1:9"))
     with pytest.raises(OSError):
         open_gold(config)
+
+
+def test_flagged_rows_survive_delta_files_without_boolean_stats(tmp_path) -> None:
+    """Spark writes no min/max stats for booleans; deltalake's Arrow dataset turns that
+    into a ``fraud_flag >= null`` fragment guarantee. ``fraud_flag = TRUE`` then pruned
+    every file and the "top scored" panel was empty on real pipeline output."""
+    pa = pytest.importorskip("pyarrow")
+    ds = pytest.importorskip("pyarrow.dataset")
+    pq = pytest.importorskip("pyarrow.parquet")
+    duckdb = pytest.importorskip("duckdb")
+    from dashboard.data_access import TOP_SCORED_SQL
+
+    table = pa.table(
+        {
+            "transaction_id": ["t1", "t2"],
+            "account_id": ["a", "b"],
+            "amount_pln": [10.0, 9000.0],
+            "country": ["PL", "US"],
+            "merchant_category": ["grocery", "gambling"],
+            "fraud_score": [0.04, 0.85],
+            "is_fraud_label": [False, True],
+            "fraud_flag": [False, True],
+        }
+    )
+    path = tmp_path / "part-0.parquet"
+    pq.write_table(table, path)
+    no_stats = pa.scalar(None, pa.bool_())
+    guarantee = (ds.field("fraud_flag") >= no_stats) & (ds.field("fraud_flag") <= no_stats)
+    filesystem = pytest.importorskip("pyarrow.fs").LocalFileSystem()
+    fragment = ds.ParquetFileFormat().make_fragment(
+        str(path), filesystem=filesystem, partition_expression=guarantee
+    )
+    dataset = ds.FileSystemDataset(
+        [fragment], table.schema, ds.ParquetFileFormat(), filesystem=filesystem
+    )
+    con = duckdb.connect()
+    con.register("scored_transactions", dataset)
+    try:
+        assert con.execute(TOP_SCORED_SQL).fetchall()[0][0] == "t2"
+        # The old predicate really is pruned away by that guarantee.
+        old = TOP_SCORED_SQL.replace("IS TRUE", "= TRUE")
+        assert con.execute(old).fetchall() == []
+    finally:
+        con.close()
