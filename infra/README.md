@@ -15,7 +15,7 @@ MinIO console: http://localhost:9001 (default login `MINIO_ROOT_USER` / `MINIO_R
 ## Quickstart
 
 ```bash
-# 1. (optional) customise credentials / partitions
+# 1. Fill in private credentials before starting (see below).
 cp infra/.env.example infra/.env
 
 # 2. bring up the stack
@@ -24,6 +24,21 @@ docker compose -f infra/docker-compose.yml up -d --build
 # 3. watch services become healthy
 docker compose -f infra/docker-compose.yml ps
 ```
+
+Generate separate values for `PIPELINE_S3_SECRET` and `DASHBOARD_S3_SECRET`
+with two runs of `openssl rand -hex 32`. Existing deployments must also add these
+variables to their private settings file. Reserve `tp-pipeline`, `tp-gold-reader`
+and their `-access` policies for this stack on a dedicated local MinIO instance.
+Before creating a bucket or rotating credentials, the bootstrap checks both
+identity and policy pairs. Each pair must either be absent or consist of an
+enabled user with only its dedicated policy and no group membership. Shared
+policies, disabled accounts and incomplete pairs require manual review.
+
+Run one bootstrap at a time with other administrative changes paused. MinIO
+does not apply these operations as a single transaction. If a previous run
+stopped halfway, inspect both bindings with the local administrator before
+retrying. Preserve existing data and do not repurpose unrelated accounts.
+Recreate application containers with the same settings after rotation.
 
 The `kafka-init` and `createbuckets` containers run once, create the topic and
 bucket, then exit `0` — that is expected. Topic creation is also available
@@ -40,7 +55,7 @@ license; source is at https://github.com/minio/minio. The local image retains th
 previous image's root uid for existing data volumes. All published ports stay
 bound to loopback; this Compose setup is a local synthetic-data lab.
 
-`infra.init_bucket` uses Boto3 from the jobs image, preserves existing buckets,
+`infra.init_bucket` uses Boto3 and the MinIO administration SDK from the jobs image, preserves existing buckets,
 and propagates authentication/connection failures instead of reporting success.
 Use the same credentials when reopening an existing MinIO volume.
 

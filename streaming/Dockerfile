@@ -15,13 +15,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 # artifact) and Faker for the model-training job. Great Expectations is optional
 # (the silver report falls back to native metrics if it is absent).
 COPY ingestion/requirements.txt /tmp/ingestion-requirements.txt
+COPY infra/requirements.txt /tmp/bootstrap-requirements.txt
 COPY streaming/requirements.txt /tmp/streaming-requirements.txt
 RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi; \
     pip install --no-cache-dir -r /tmp/ingestion-requirements.txt \
       -r /tmp/streaming-requirements.txt \
       "scikit-learn>=1.9.1,<2" "pandas>=3.1.2,<4" "numpy>=1.24" "pyarrow>=26,<27" \
-      "boto3>=1.42,<2"
+      -r /tmp/bootstrap-requirements.txt
 RUN ln -s /usr/local/lib/python3.11/site-packages/pyspark /opt/spark \
     && groupadd --gid 185 spark \
     && useradd --uid 185 --gid spark --create-home --shell /bin/bash spark
@@ -39,6 +40,8 @@ RUN mkdir -p /tmp/.ivy2 /reports /app/models \
 
 ENV PYTHONPATH=/app
 ENV SPARK_HOME=/opt/spark
+ENV SPARK_CONF_DIR=/etc/spark/conf
+COPY streaming/spark-defaults.conf /etc/spark/conf/spark-defaults.conf
 ENV PYSPARK_PYTHON=/usr/local/bin/python3
 ENV PYSPARK_DRIVER_PYTHON=/usr/local/bin/python3
 

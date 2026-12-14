@@ -101,8 +101,11 @@ stack to an untrusted network.**
 
 ### Object store (MinIO / S3)
 
-- A single `lakehouse` bucket is created with root credentials, and every job
-  uses those same credentials for all prefixes.
+- Only MinIO and its one-shot provisioning job receive administrator credentials.
+  The dashboard can list and read Gold objects. Pipeline workers can list the
+  configured bucket and manage Bronze, Silver, Gold and checkpoint objects.
+  Use the private settings generator and reserve service identities as described
+  in `infra/README.md`. This model assumes a dedicated local MinIO instance.
 - Production would issue least-privilege IAM policies per job — the bronze
   writer must not be able to read `gold/`, the dashboard must be read-only —
   plus server-side encryption, bucket versioning, object-lock/retention where

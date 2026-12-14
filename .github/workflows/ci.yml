@@ -69,12 +69,26 @@ jobs:
       # 4.4.1 in streaming/requirements.txt (Scala 2.13 build).
       - name: Download Delta jars
         run: |
+          set -euo pipefail
           mkdir -p /tmp/delta-jars
-          base=https://repo1.maven.org/maven2/io/delta
-          for a in delta-spark_2.13 delta-storage; do
-            curl --fail --silent --show-error --location --retry 8 --retry-delay 30 --retry-all-errors \
-              -o "/tmp/delta-jars/$a-4.4.1.jar" "$base/$a/4.4.1/$a-4.4.1.jar"
-          done
+          fetch_delta() {
+            local artifact="$1" digest="$2" filename="$1-4.4.1.jar" host
+            # Hosted runners can share a Maven Central rate limit. The Google
+            # mirror must provide exactly the same checksum-pinned artifacts.
+            for host in repo.maven.apache.org repo1.maven.org maven-central.storage-download.googleapis.com; do
+              if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+                --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors \
+                -o "/tmp/delta-jars/$filename.part" \
+                "https://$host/maven2/io/delta/$artifact/4.4.1/$filename"; then
+                printf '%s  %s\n' "$digest" "/tmp/delta-jars/$filename.part" | sha256sum --check --strict -
+                mv "/tmp/delta-jars/$filename.part" "/tmp/delta-jars/$filename"
+                return 0
+              fi
+            done
+            return 1
+          }
+          fetch_delta delta-spark_2.13 2b1d2cd411bf0bbced64b96fe621f8ffce7bb6e394c8064ab783fc6edce449be
+          fetch_delta delta-storage f585818d646cb3625b305270ec24f3e6f0b6ea63ed9bac1ae8f340f8faaeae8f
       # TP_REQUIRE_SPARK=1 turns a missing PySpark into a hard failure, so these
       # tests can never silently skip here (see tests/spark_support.py).
       - name: Run Spark tests
@@ -107,13 +121,17 @@ jobs:
         run: bandit -c pyproject.toml -r analytics dashboard infra ingestion lakehouse orchestration streaming
       - name: Install gitleaks
         run: |
-          curl -sSL -o /tmp/gitleaks.tar.gz \
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' -o "$RUNNER_TEMP/gitleaks.tar.gz" \
             https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          printf '%s  %s\n' "$GITLEAKS_SHA256" "$RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
         env:
-          GITLEAKS_VERSION: 8.21.2
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
       - name: Gitleaks (secret scanning) — blocking
-        run: /tmp/gitleaks git . --log-opts="--all" --no-banner --redact
+        run: |
+          "$RUNNER_TEMP/gitleaks" git . --log-opts="--all" --no-banner --redact=100
 
       # ---- Dependency CVE gate -------------------------------------------
       # pip-audit is the blocking dependency gate: it installs from PyPI (no
