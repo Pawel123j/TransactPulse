@@ -12,6 +12,10 @@ on:
     paths:
       - ".github/workflows/e2e.yml"
       - "infra/integration-test.sh"
+      - "infra/init_bucket.py"
+      - "infra/requirements.txt"
+      - "infra/minio/**"
+      - "tests/storage_permissions.py"
       - "infra/capture_screenshots.py"
       - "docker-compose.yml"
       - "infra/docker-compose.yml"

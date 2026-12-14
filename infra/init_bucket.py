@@ -47,6 +47,37 @@ def storage_policy(bucket: str, *, reader: bool) -> dict:
     }
 
 
+def _check_binding(admin: MinioAdmin, user: str, policy: str) -> None:
+    info = json.loads(admin.user_info(user))
+    if info.get("status") != "enabled" or info.get("memberOf") or info.get("policyName") != policy:
+        raise RuntimeError("Unexpected MinIO grants or status on a reserved service identity")
+
+    # Replacing a shared policy would also change access for unrelated principals.
+    result = json.loads(admin.get_policy_entities(users=[], groups=[], policies=[policy]))
+    mappings = result.get("policyMappings") or []
+    if (
+        len(mappings) != 1
+        or mappings[0].get("policy") != policy
+        or mappings[0].get("users") != [user]
+        or mappings[0].get("groups")
+    ):
+        raise RuntimeError("Expected a dedicated MinIO policy for the reserved identity")
+
+
+def preflight(admin: MinioAdmin) -> None:
+    """Check both names before rotating either secret or changing any policy."""
+    users = json.loads(admin.user_list())
+    policies = json.loads(admin.policy_list())
+    if not isinstance(users, dict) or not isinstance(policies, dict):
+        raise RuntimeError("Cannot verify reserved MinIO identities")
+    for user in (READER, WRITER):
+        policy = f"{user}-access"
+        if (user in users) != (policy in policies):
+            raise RuntimeError("Incomplete reserved MinIO identity and policy pair")
+        if user in users:
+            _check_binding(admin, user, policy)
+
+
 def provision(admin: MinioAdmin, bucket: str, user: str, password: str) -> None:
     policy = f"{user}-access"
     admin.policy_add(policy, policy=storage_policy(bucket, reader=user == READER))
@@ -68,6 +99,8 @@ def main() -> None:
     if min(len(reader), len(writer)) < 32:
         raise ValueError("Generate independent service credentials with init_local.py")
     bucket = os.environ["LAKEHOUSE_BUCKET"]
+    admin = MinioAdmin(endpoint=ENDPOINT, credentials=StaticProvider(root, password), secure=False)
+    preflight(admin)
     client = boto3.client(
         "s3",
         endpoint_url=f"http://{ENDPOINT}",
@@ -82,7 +115,6 @@ def main() -> None:
             raise
         client.create_bucket(Bucket=bucket)
 
-    admin = MinioAdmin(endpoint=ENDPOINT, credentials=StaticProvider(root, password), secure=False)
     provision(admin, bucket, READER, reader)
     provision(admin, bucket, WRITER, writer)
 

@@ -29,8 +29,16 @@ Generate separate values for `PIPELINE_S3_SECRET` and `DASHBOARD_S3_SECRET`
 with two runs of `openssl rand -hex 32`. Existing deployments must also add these
 variables to their private settings file. Reserve `tp-pipeline`, `tp-gold-reader`
 and their `-access` policies for this stack on a dedicated local MinIO instance.
-The bootstrap updates these users and policies on startup. Recreate application
-containers with the same settings after rotating credentials.
+Before creating a bucket or rotating credentials, the bootstrap checks both
+identity and policy pairs. Each pair must either be absent or consist of an
+enabled user with only its dedicated policy and no group membership. Shared
+policies, disabled accounts and incomplete pairs require manual review.
+
+Run one bootstrap at a time with other administrative changes paused. MinIO
+does not apply these operations as a single transaction. If a previous run
+stopped halfway, inspect both bindings with the local administrator before
+retrying. Preserve existing data and do not repurpose unrelated accounts.
+Recreate application containers with the same settings after rotation.
 
 The `kafka-init` and `createbuckets` containers run once, create the topic and
 bucket, then exit `0` — that is expected. Topic creation is also available
