@@ -1,0 +1,77 @@
+{
+  "bronze": {
+    "rows": 405
+  },
+  "gold": {
+    "daily_tx_count": 402,
+    "daily_volume_pln": 64102.12,
+    "drift_fraud_score_live_n": 402,
+    "drift_fraud_score_reference_n": 0,
+    "drift_not_comparable": [
+      "amount_pln (brak referencji modelu)",
+      "fraud_score (brak referencji modelu)"
+    ],
+    "flag_threshold": 0.5,
+    "flagged": 24,
+    "labelled_fraud": 19,
+    "mean_score_labelled_fraud": 0.3639,
+    "mean_score_labelled_legit": 0.1821,
+    "model_kind": "heuristic",
+    "retrain_triggered": false,
+    "scored_rows": 402,
+    "silver_volume_pln": 64102.12,
+    "true_positives": 6,
+    "udf_matches_reference_scorer": true
+  },
+  "input": {
+    "generator_records": 400,
+    "generator_seed": 20261214,
+    "kafka_records": 405,
+    "redelivered_records": 1,
+    "scenario_records": 4
+  },
+  "scenarios": {
+    "high_risk_foreign_gambling": {
+      "amount_pln": 9875.0,
+      "fraud_flag": true,
+      "fraud_score": 0.8455,
+      "layer": "gold",
+      "signal_count": 5
+    },
+    "legit_local_grocery": {
+      "amount_pln": 45.9,
+      "fraud_flag": false,
+      "fraud_score": 0.0378,
+      "layer": "gold",
+      "signal_count": 0
+    },
+    "negative_amount": {
+      "dq_errors": [
+        "amount_in_range"
+      ],
+      "layer": "quarantine"
+    },
+    "unknown_currency": {
+      "dq_errors": [
+        "currency_allowed"
+      ],
+      "layer": "quarantine"
+    }
+  },
+  "serving": {
+    "kpi_countries": 11,
+    "kpi_total_fraud_labels": 19,
+    "kpi_total_tx": 402,
+    "kpi_total_volume_pln": 64102.12,
+    "top_scored_first_id": "demo-risk-0001",
+    "top_scored_rows": 24
+  },
+  "silver": {
+    "distinct_transaction_ids": 402,
+    "quality_duplicate_ids": 0,
+    "quality_gate_exit_code": 0,
+    "quality_row_count": 402,
+    "quarantine_rows": 2,
+    "rows": 402
+  }
+}

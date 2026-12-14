@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Reproducible end-to-end demo: `scripts/e2e-demo.sh` runs
+  `tests/test_e2e_demo.py` from a clean checkout. A fixed synthetic dataset goes
+  through generator → bronze → silver (DQ gate, quarantine, dedup) → gold
+  (aggregates, signals, scoring, drift) → DuckDB dashboard SQL, and the results
+  are compared with `tests/fixtures/e2e_demo_expected.json`. New CI job `e2e-demo`.
+- README: demo instructions, expected results and a "Model limitations" section.
+
+### Fixed
+
+- Dashboard "top scored" panel and `analytics/queries.sql` returned no rows on
+  real pipeline output: Spark writes no boolean min/max stats, deltalake turns
+  that into a `fraud_flag >= null` file guarantee, and `fraud_flag = TRUE` pruned
+  every file. The queries now use `fraud_flag IS TRUE`, with a regression test.
+
 ## [1.0.0] — 2026-09-19
 
 First stable release: a complete, runnable real-time lakehouse for synthetic

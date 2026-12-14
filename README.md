@@ -36,6 +36,7 @@ signal, and the bugs that survived a green test suite.
 - [Fraud-detection model](#fraud-detection-model)
 - [Repository layout](#repository-layout)
 - [Quickstart](#quickstart)
+- [Reproducible end-to-end demo](#reproducible-end-to-end-demo-no-docker)
 - [End-to-end verification](#end-to-end-verification-requires-a-local-docker-daemon)
 - [Tests & quality gates](#tests--quality-gates)
 - [Production & security considerations](#production--security-considerations)
@@ -262,6 +263,37 @@ Point the gold job at a different artifact with `GOLD_MODEL_PATH`. Note that
 loading a pickle executes code — only ever load an artifact this project
 produced (see [SECURITY.md](SECURITY.md)).
 
+### Model limitations
+
+Read every score in this repository with these limits in mind:
+
+- **Synthetic data only.** The generator decides who is fraudulent with a few
+  hand-written rules (foreign country/device, card-not-present channels, risky
+  categories, larger amounts). Both the heuristic and the trained model learn or
+  encode those same rules, so their metrics measure agreement with the
+  generator, not the ability to catch real fraud. No real financial data was used
+  to build, tune or evaluate anything here.
+- **The default scorer is a heuristic, not a trained model.** Without
+  `models/fraud_model.pkl` the gold job uses `HeuristicFraudModel`: a logistic
+  formula with hand-picked weights. Its output is a risk score in `[0, 1]`, not a
+  calibrated probability.
+- **Weak on its own synthetic data.** In the reproducible demo below, threshold
+  0.5 flags 24 of 402 transactions; 6 of them carry the synthetic fraud label, and
+  6 of the 19 labelled frauds are caught (precision 25 %, recall 32 %). Mean score
+  is 0.36 for labelled fraud against 0.18 for the rest.
+- **Few, per-transaction features.** Amount (log PLN), hour, channel, category and
+  a home-country flag. No account history, velocity, device reputation or
+  sequence features go into the score (`account_velocity` and `fraud_signals` are
+  separate gold tables for analysts).
+- **Fixed threshold and FX rates.** `fraud_flag` uses 0.5 (`GOLD_FRAUD_THRESHOLD`)
+  with no cost-based tuning; amounts are converted with fixed synthetic rates
+  from `lakehouse/fx_rates.py`.
+- **Drift needs a trained reference.** The heuristic has no training
+  distribution, so the drift report shows `reference_n = 0` and the retraining
+  policy marks both metrics as not comparable (a monitoring gap, not "stable").
+- **Not a decision system.** Nothing here should block, approve or report a real
+  payment or person.
+
 ---
 
 ## Repository layout
@@ -352,6 +384,70 @@ silver → gold → scoring → drift; the dashboard reads gold. First boot is s
 > Keep the stack on localhost and read
 > [Production & security considerations](#production--security-considerations)
 > before doing anything else with it.
+
+---
+
+## Reproducible end-to-end demo (no Docker)
+
+One command, from a clean checkout, pushes a fixed synthetic dataset through the
+real project code (generator → Kafka wire format → bronze → silver with DQ gate
+and quarantine → gold aggregates, rule signals and ML scoring → drift report →
+DuckDB/dashboard SQL) and checks every result against
+[`tests/fixtures/e2e_demo_expected.json`](tests/fixtures/e2e_demo_expected.json).
+
+**Needs:** Linux or macOS, Python 3.11, a JDK 17 or 21 (`java` on `PATH`), `curl`,
+`sha256sum` (macOS: `brew install coreutils`), and internet access to PyPI and
+Maven Central on the first run. About 1.5 GB of disk for the virtualenv.
+
+```bash
+git clone https://github.com/Pawel123j/TransactPulse.git
+cd TransactPulse
+bash scripts/e2e-demo.sh            # PYTHON_BIN=/path/to/python3.11 if not on PATH
+```
+
+The script creates `.venv-e2e/`, installs `requirements-dev.txt` and
+`requirements-spark.txt`, downloads the two Delta jars (checksums pinned, as in
+CI) into `.cache/delta-jars/`, and runs
+[`tests/test_e2e_demo.py`](tests/test_e2e_demo.py). It ends with
+`E2E demo PASSED` and leaves the run in `.cache/e2e-demo/`: Delta tables under
+`lakehouse/`, the data-quality and drift reports under `reports/`, and
+`summary.json`. Both folders are git-ignored. The CI job `e2e-demo` runs the same
+script on a fresh runner.
+
+**Input** (all synthetic, see [`tests/e2e_demo_pipeline.py`](tests/e2e_demo_pipeline.py)):
+400 generator transactions (seed `20261214`, fraud rate raised to 5 % so labels
+exist) plus four hand-written scenarios, and the high-risk scenario delivered a
+second time as a Kafka redelivery: 405 Kafka records in total.
+
+**Expected results:**
+
+| Stage | Expected |
+| ----- | -------- |
+| Bronze | 405 rows, every record as received |
+| Silver | 402 rows: the redelivered record is deduplicated, a second silver run (MERGE) adds nothing |
+| Quarantine | 2 rows: `demo-bad-amount` → `amount_in_range`, `demo-bad-currency` → `currency_allowed` |
+| DQ gate | passes (exit code 0): no NULLs or duplicate ids, quarantine ratio 0.5 % |
+| Gold aggregates | `daily_volume_by_country` sums to 402 transactions and 64 102.12 PLN, equal to silver |
+| Scoring | 402 scored rows, model `heuristic`; each Spark UDF score equals the pure-Python scorer on the original record |
+| Scenario `legit_local_grocery` (45.90 PLN, PL, POS, 12:30 UTC) | `fraud_score` 0.0378, not flagged, 0 rule signals |
+| Scenario `high_risk_foreign_gambling` (2 500 USD = 9 875 PLN, US, ONLINE, 02:15 UTC) | `fraud_score` 0.8455, flagged, 5 of 5 rule signals, first row of the dashboard's top-scored panel |
+| Flags at 0.5 | 24 flagged; 19 rows carry the synthetic fraud label; 6 flagged rows are labelled fraud |
+| Drift | `reference_n = 0` (heuristic has no reference): both metrics not comparable, no retraining triggered |
+| Serving (DuckDB) | KPI row: 402 transactions, 64 102.12 PLN, 19 labelled frauds, 11 countries; top-scored panel 24 rows |
+
+**What it does not cover:** a running Kafka broker, MinIO/S3A, Spark Structured
+Streaming checkpoints, Airflow scheduling and the Streamlit UI itself. The live
+stack is exercised by the `docker-build` CI job
+(`scripts/test-live-container.sh`) and the `e2e` workflow
+(`infra/integration-test.sh`), described below.
+
+If you change the generator, the rules or the model on purpose, regenerate the
+expected file and review the diff before committing:
+
+```bash
+.venv-e2e/bin/python -m tests.e2e_demo_pipeline /tmp/tp-e2e --write-expected
+git diff tests/fixtures/e2e_demo_expected.json
+```
 
 ---
 
@@ -494,6 +590,7 @@ the Spark tests can never pass silently in CI (see
 | `lint` | `ruff check` + `ruff format --check` |
 | `test` | `pytest -q` — fast tests; optional integrations skip when their dependencies are absent |
 | `spark-tests` | Python 3.11 + Java 21 + Spark 4.2.0/Delta 4.4.1; transformations, NULL quarantine, actual Delta writes and replay in a fresh JVM |
+| `e2e-demo` | `scripts/e2e-demo.sh` on a clean runner: synthetic data through every main component, results compared with `tests/fixtures/e2e_demo_expected.json` |
 | `security` | bandit — Python SAST (blocking) · gitleaks — secret scanning over the full history (blocking) |
 | `docker-build` | Compose validation; jobs/dashboard/MinIO/Airflow builds; writable report/model volumes; real Kafka → S3A/Delta → DuckDB/Streamlit test, checkpoint restart and storage outage |
 | `airflow-dags` | Real Airflow DAG import and serialization; scheduling is a separate acceptance step |
