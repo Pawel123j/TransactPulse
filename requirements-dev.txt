@@ -3,7 +3,7 @@
 -r infra/requirements.txt
 
 pytest>=9.2.0,<10      # >=9.0.3 fixes PYSEC-2026-1845
-ruff>=0.17.6,<1.0
+ruff>=0.17.7,<1.0
 pip-audit>=2.10.1,<3      # dependency CVE gate (see .github/workflows/ci.yml)
 
 # Pure-Python ML/quality/analytics tests (Spark tests skip without pyspark).
