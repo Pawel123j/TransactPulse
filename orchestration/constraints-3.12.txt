@@ -686,7 +686,7 @@ tornado==6.5.8
 tqdm==4.70.1
 traitlets==5.16.1
 trino==0.340.0
-truststore==0.10.4
+truststore==0.10.5
 typer==0.27.2
 types-protobuf==7.35.1.20260906
 types-requests==2.33.0.20260906
