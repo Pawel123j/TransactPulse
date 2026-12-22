@@ -1,10 +1,10 @@
-# Airflow 3.3.2, local isolated development. Generate private settings first:
+# Airflow 3.4.1, local isolated development. Generate private settings first:
 # python orchestration/init_local.py /absolute/new/settings-directory
 # docker compose --env-file /absolute/new/settings-directory/airflow.env -f orchestration/docker-compose.yml up -d --build
 name: transactpulse-airflow
 
 x-airflow-common: &airflow-common
-  image: transactpulse/airflow:3.3.2
+  image: transactpulse/airflow:3.4.1
   build:
     context: ..
     dockerfile: orchestration/Dockerfile
