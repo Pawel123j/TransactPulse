@@ -1,6 +1,6 @@
 # Airflow orchestration
 
-Airflow 3.3.2 (Python 3.12, LocalExecutor/Postgres) schedules Silver → quality gate → Gold aggregates/scoring → drift → retraining decision. Bronze remains the continuously running Kafka consumer; do not start another writer with the same checkpoint. Delta MERGE/overwrite keeps the batch path repeatable. Two retries and a failure callback log an `ALERT` after failure; no external notification service is configured.
+Airflow 3.4.1 (Python 3.12, LocalExecutor/Postgres) schedules Silver → quality gate → Gold aggregates/scoring → drift → retraining decision. Bronze remains the continuously running Kafka consumer; do not start another writer with the same checkpoint. Delta MERGE/overwrite keeps the batch path repeatable. Two retries and a failure callback log an `ALERT` after failure; no external notification service is configured.
 
 The image installs pinned Docker/standard providers at build time and includes the `lakehouse` module needed during DAG import. API server, scheduler and DAG processor are separate Airflow 3 services. Both DAGs allow one active run. The Docker socket is mounted only into the scheduler, using a configured socket group. Socket access still grants host control: use only in a trusted, isolated development environment.
 
@@ -26,4 +26,4 @@ pip install -r orchestration/requirements.txt -c orchestration/constraints-3.12.
 pytest -q tests/test_airflow_dags.py
 ```
 
-Four tests passed with real Airflow: parsing/serialization, the quality gate dependency, retry/alert configuration, and XCom branch routing. Official 3.3.2 constraints were updated only for PyJWT 2.15.0 and urllib3 2.8.0 after five advisories were found; the installed environment audit is now clean. These tests do not execute scheduled Docker tasks. Full Compose and an actual scheduled DAG run remain unverified here because large images cannot fit the remaining workspace disk and the legacy MinIO image is unavailable. See [current evidence](../docs/STAGE3_VALIDATION.md).
+Four tests passed with real Airflow: parsing/serialization, the quality gate dependency, retry/alert configuration, and XCom branch routing. The constraints file is the unmodified official one for 3.4.1; the packages installed from `requirements.txt` had no known advisories on 2026-12-22. These tests do not execute scheduled Docker tasks. Full Compose and an actual scheduled DAG run remain unverified here because large images cannot fit the remaining workspace disk and the legacy MinIO image is unavailable. See [current evidence](../docs/STAGE3_VALIDATION.md).

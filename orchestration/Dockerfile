@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM apache/airflow:3.3.2-python3.12
+FROM apache/airflow:3.4.1-python3.12
 COPY orchestration/requirements.txt /tmp/tp-requirements.txt
 COPY orchestration/constraints-3.12.txt /tmp/tp-constraints.txt
 RUN --mount=type=secret,id=proxy_ca \
