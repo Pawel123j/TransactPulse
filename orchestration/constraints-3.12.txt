@@ -68,7 +68,7 @@ adbc-driver-manager==1.12.0
 adbc-driver-postgresql==1.12.0
 adbc-driver-sqlite==1.12.0
 adlfs==2026.8.0
-aenum==3.1.17
+aenum==3.1.18
 aiobotocore==3.9.1
 aiofiles==24.1.0
 aiohappyeyeballs==2.7.1
@@ -470,7 +470,7 @@ memray==1.20.0
 mergedeep==1.3.4
 methodtools==0.4.7
 microsoft-kiota-abstractions==1.12.3
-microsoft-kiota-authentication-azure==1.12.3
+microsoft-kiota-authentication-azure==1.19.1
 microsoft-kiota-http==1.12.3
 microsoft-kiota-serialization-json==1.12.3
 microsoft-kiota-serialization-text==1.12.3
@@ -686,7 +686,7 @@ tornado==6.5.8
 tqdm==4.70.1
 traitlets==5.16.1
 trino==0.340.0
-truststore==0.10.4
+truststore==0.10.5
 typer==0.27.2
 types-protobuf==7.35.1.20260906
 types-requests==2.33.0.20260906
