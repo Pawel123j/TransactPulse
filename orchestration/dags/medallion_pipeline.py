@@ -35,7 +35,7 @@ NETWORK = os.getenv("TP_NETWORK", "transactpulse")
 
 # Delta + S3A jars (no Kafka needed for the batch path).
 PACKAGES = (
-    "io.delta:delta-spark_2.13:4.4.1,"
+    "io.delta:delta-spark_2.13:4.5.0,"
     # Hadoop 3.5 S3A pulls the AWS SDK v2 bundle transitively.
     "org.apache.hadoop:hadoop-aws:3.5.0"
 )

@@ -66,20 +66,20 @@ jobs:
       # Fetch the Delta jars up front with retries instead of letting Ivy resolve
       # them inside the test JVM, where a transient Maven Central miss turns
       # into "unresolved dependency" (seen in CI). Versions match delta-spark
-      # 4.4.1 in streaming/requirements.txt (Scala 2.13 build).
+      # 4.5.0 in streaming/requirements.txt (Scala 2.13 build).
       - name: Download Delta jars
         run: |
           set -euo pipefail
           mkdir -p /tmp/delta-jars
           fetch_delta() {
-            local artifact="$1" digest="$2" filename="$1-4.4.1.jar" host
+            local artifact="$1" digest="$2" filename="$1-4.5.0.jar" host
             # Hosted runners can share a Maven Central rate limit. The Google
             # mirror must provide exactly the same checksum-pinned artifacts.
             for host in repo.maven.apache.org repo1.maven.org maven-central.storage-download.googleapis.com; do
               if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
                 --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors \
                 -o "/tmp/delta-jars/$filename.part" \
-                "https://$host/maven2/io/delta/$artifact/4.4.1/$filename"; then
+                "https://$host/maven2/io/delta/$artifact/4.5.0/$filename"; then
                 printf '%s  %s\n' "$digest" "/tmp/delta-jars/$filename.part" | sha256sum --check --strict -
                 mv "/tmp/delta-jars/$filename.part" "/tmp/delta-jars/$filename"
                 return 0
@@ -87,14 +87,14 @@ jobs:
             done
             return 1
           }
-          fetch_delta delta-spark_2.13 2b1d2cd411bf0bbced64b96fe621f8ffce7bb6e394c8064ab783fc6edce449be
-          fetch_delta delta-storage f585818d646cb3625b305270ec24f3e6f0b6ea63ed9bac1ae8f340f8faaeae8f
+          fetch_delta delta-spark_2.13 2b764b00df8992ed9443aa7bd2a22c8de3ac09678ffa5b64875fa5f7fbbe8f14
+          fetch_delta delta-storage 995fb0ddb2b4bcbde287abe5094d75fb460df5b3e343e2a7bb2accd6b838a25e
       # TP_REQUIRE_SPARK=1 turns a missing PySpark into a hard failure, so these
       # tests can never silently skip here (see tests/spark_support.py).
       - name: Run Spark tests
         env:
           TP_REQUIRE_SPARK: "1"
-          TP_DELTA_TEST_JARS: /tmp/delta-jars/delta-spark_2.13-4.4.1.jar,/tmp/delta-jars/delta-storage-4.4.1.jar
+          TP_DELTA_TEST_JARS: /tmp/delta-jars/delta-spark_2.13-4.5.0.jar,/tmp/delta-jars/delta-storage-4.5.0.jar
         run: |
           pytest -q -rs \
             tests/test_s3_transport.py \

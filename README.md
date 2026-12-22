@@ -589,7 +589,7 @@ the Spark tests can never pass silently in CI (see
 | --- | ------ |
 | `lint` | `ruff check` + `ruff format --check` |
 | `test` | `pytest -q` — fast tests; optional integrations skip when their dependencies are absent |
-| `spark-tests` | Python 3.11 + Java 21 + Spark 4.2.0/Delta 4.4.1; transformations, NULL quarantine, actual Delta writes and replay in a fresh JVM |
+| `spark-tests` | Python 3.11 + Java 21 + Spark 4.2.0/Delta 4.5.0; transformations, NULL quarantine, actual Delta writes and replay in a fresh JVM |
 | `e2e-demo` | `scripts/e2e-demo.sh` on a clean runner: synthetic data through every main component, results compared with `tests/fixtures/e2e_demo_expected.json` |
 | `security` | bandit — Python SAST (blocking) · gitleaks — secret scanning over the full history (blocking) |
 | `docker-build` | Compose validation; jobs/dashboard/MinIO/Airflow builds; writable report/model volumes; real Kafka → S3A/Delta → DuckDB/Streamlit test, checkpoint restart and storage outage |

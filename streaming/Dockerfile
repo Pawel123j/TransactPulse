@@ -51,6 +51,6 @@ USER spark
 # cached in the mounted volume on first run). Versions are pinned to match the
 # Spark 4.2.0 / Scala 2.13 / Hadoop 3.5.0 runtime.
 ENTRYPOINT ["/opt/spark/bin/spark-submit", \
-  "--packages", "io.delta:delta-spark_2.13:4.4.1,org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,org.apache.hadoop:hadoop-aws:3.5.0", \
+  "--packages", "io.delta:delta-spark_2.13:4.5.0,org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,org.apache.hadoop:hadoop-aws:3.5.0", \
   "--conf", "spark.jars.ivy=/tmp/.ivy2", \
   "/app/streaming/bronze_job.py"]

@@ -3,7 +3,7 @@
 Run via spark-submit (jars provided with ``--packages``)::
 
     spark-submit \
-      --packages io.delta:delta-spark_2.13:4.4.1,\
+      --packages io.delta:delta-spark_2.13:4.5.0,\
 org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0,\
 org.apache.hadoop:hadoop-aws:3.5.0 \
       streaming/bronze_job.py

@@ -14,7 +14,7 @@ PYTHON_BIN="${PYTHON_BIN:-python3.11}"
 VENV="${TP_E2E_VENV:-.venv-e2e}"
 JAR_DIR=".cache/delta-jars"
 OUT_DIR=".cache/e2e-demo"
-DELTA_VERSION="4.4.1"
+DELTA_VERSION="4.5.0"
 
 command -v "$PYTHON_BIN" >/dev/null || { echo "missing $PYTHON_BIN (set PYTHON_BIN)" >&2; exit 2; }
 command -v java >/dev/null || { echo "missing java: install a JDK 17 or 21" >&2; exit 2; }
@@ -45,8 +45,8 @@ fetch_delta() {
   echo "could not download $artifact $DELTA_VERSION" >&2
   return 1
 }
-fetch_delta delta-spark_2.13 2b1d2cd411bf0bbced64b96fe621f8ffce7bb6e394c8064ab783fc6edce449be
-fetch_delta delta-storage f585818d646cb3625b305270ec24f3e6f0b6ea63ed9bac1ae8f340f8faaeae8f
+fetch_delta delta-spark_2.13 2b764b00df8992ed9443aa7bd2a22c8de3ac09678ffa5b64875fa5f7fbbe8f14
+fetch_delta delta-storage 995fb0ddb2b4bcbde287abe5094d75fb460df5b3e343e2a7bb2accd6b838a25e
 
 export TP_DELTA_TEST_JARS="$PWD/$JAR_DIR/delta-spark_2.13-$DELTA_VERSION.jar,$PWD/$JAR_DIR/delta-storage-$DELTA_VERSION.jar"
 export TP_REQUIRE_SPARK=1 SPARK_LOCAL_IP=127.0.0.1 TZ=UTC
