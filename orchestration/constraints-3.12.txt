@@ -401,7 +401,7 @@ grpc-google-iam-v1==0.14.6
 grpc-interceptor==0.15.4
 grpcio-status==1.86.0
 grpcio-tools==1.81.2
-grpcio==1.86.0
+grpcio==1.86.1
 grpclib==0.4.9
 gssapi==1.12.0
 gunicorn==27.0.1
