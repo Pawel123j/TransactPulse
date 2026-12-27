@@ -154,7 +154,7 @@ apache-airflow-providers-http==6.4.1
 apache-airflow-providers-ibm-db2==0.1.0
 apache-airflow-providers-ibm-mq==0.1.0
 apache-airflow-providers-imap==3.13.1
-apache-airflow-providers-influxdb==2.13.0
+apache-airflow-providers-influxdb==2.13.1
 apache-airflow-providers-informatica==0.2.2
 apache-airflow-providers-jdbc==5.6.1
 apache-airflow-providers-jenkins==4.2.7
