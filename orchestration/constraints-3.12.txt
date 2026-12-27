@@ -357,7 +357,7 @@ google-cloud-bigtable==2.51.1
 google-cloud-build==3.43.0
 google-cloud-compute==1.59.0
 google-cloud-container==2.67.0
-google-cloud-core==2.8.0
+google-cloud-core==2.9.2
 google-cloud-dataflow-client==0.14.1
 google-cloud-dataform==0.11.6
 google-cloud-dataplex==2.22.0
